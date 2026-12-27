@@ -37,99 +37,187 @@ function rpc(name,args){return db.rpc(name,args).then(({data,error})=>{if(error)
 function headerButton(){topAction.innerHTML=examinerToken?'<button class="secondary" id="logoutBtn">Sign out</button>':'<button class="secondary" id="examinerBtn">Examiner</button>';document.getElementById(examinerToken?"logoutBtn":"examinerBtn").onclick=()=>examinerToken?logout():loginScreen()}
 function logout(){examinerToken=null;editingExam=null;headerButton();history.replaceState({}, "", location.pathname);loginScreen()}
 function loginScreen(){headerButton();show(`<section class="panel narrow"><h1 class="h">Examiner access</h1><p class="sub">Enter the shared examiner password to build and publish examinations.</p><form id="loginForm"><div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div><div id="message"></div><button type="submit">Continue</button></form></section>`);document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();try{const token=await rpc("cta_examiner_login",{p_password:document.getElementById("password").value});if(!token)throw Error("Incorrect password.");examinerToken=token;headerButton();dashboard()}catch(err){msg(err.message||"Unable to sign in.")}}}
-
 async function dashboard(){
- try{
-  const exams=await rpc("cta_examiner_list",{p_token:examinerToken});
-
-  show(`<section class="panel">
-   <div class="row between">
-    <div>
-     <h1 class="h">Examinations</h1>
-     <p class="sub">Create and publish examinations for students.</p>
-    </div>
-    <button id="newExam">Build an examination</button>
-   </div>
-   <div id="message"></div>
-   ${exams.length?exams.map(x=>`
-    <div class="exam-item">
-     <div>
-      <strong>${esc(x.title)}</strong>
-      <div class="small muted">
-       ${x.published?"Published":"Not published"} ·
-       ${x.question_count} questions ·
-       ${x.duration_minutes} minutes
-      </div>
-      ${x.published?`
-       <div class="small">
-        <a href="?exam=${encodeURIComponent(x.id)}" target="_blank">
-         Student examination link
-        </a>
-       </div>
-       <div class="actions">
-        <button class="${x.is_active?"danger":"secondary"}"
-         data-toggle="${x.id}"
-         data-active="${x.is_active}">
-         ${x.is_active?"Deactivate exam":"Activate exam"}
-        </button>
-        <span class="tag">
-         ${x.is_active?"Active":"Inactive"}
-        </span>
-       </div>
-      `:""}
-     </div>
-     <button class="secondary" data-edit="${x.id}">
-      Open builder
-     </button>
-    </div>
-   `).join(""):'<p class="muted">No examinations have been created yet.</p>'}
-  </section>`);
-
-  document.getElementById("newExam").onclick=()=>builder({
-   title:"",
-   duration_minutes:30,
-   allow_retakes:false,
-   show_correct_answers:true,
-   questions:[blankQuestion()]
-  });
-
-  document.querySelectorAll("[data-edit]").forEach(b=>{
-   b.onclick=async()=>{
     try{
-     const data=await rpc("cta_examiner_get",{
-      p_token:examinerToken,
-      p_exam_id:b.dataset.edit
-     });
-     builder(data);
-    }catch(e){
-     alert(e.message);
-    }
-   };
-  });
+        const exams=await rpc("cta_examiner_list",{
+            p_token:examinerToken
+        });
 
-  document.querySelectorAll("[data-toggle]").forEach(b=>{
-   b.onclick=async()=>{
+        show(`<section class="panel">
+            <div class="row between">
+                <div>
+                    <h1 class="h">Examinations</h1>
+                    <p class="sub">Create and publish examinations for students.</p>
+                </div>
+                <button id="newExam">Build an examination</button>
+            </div>
+
+            <div id="message"></div>
+
+            ${exams.length?exams.map(x=>`
+                <div class="exam-item">
+                    <div>
+                        <strong>${esc(x.title)}</strong>
+
+                        <div class="small muted">
+                            ${x.published?"Published":"Not published"} ·
+                            ${x.question_count} questions ·
+                            ${x.duration_minutes} minutes
+                        </div>
+
+                        ${x.published?`
+                            <div class="small">
+                                <a href="?exam=${encodeURIComponent(x.id)}" target="_blank">
+                                    Student examination link
+                                </a>
+                            </div>
+
+                            <div class="actions">
+                                <button class="secondary"
+                                    data-responses="${x.id}">
+                                    View Responses
+                                </button>
+
+                                <button class="${x.is_active?"danger":"secondary"}"
+                                    data-toggle="${x.id}"
+                                    data-active="${x.is_active}">
+                                    ${x.is_active?"Deactivate exam":"Activate exam"}
+                                </button>
+
+                                <span class="tag">
+                                    ${x.is_active?"Active":"Inactive"}
+                                </span>
+                            </div>
+                        `:""}
+                    </div>
+
+                    <button class="secondary" data-edit="${x.id}">
+                        Open builder
+                    </button>
+                </div>
+            `).join(""):'<p class="muted">No examinations have been created yet.</p>'}
+        </section>`);
+
+        document.getElementById("newExam").onclick=()=>builder({
+            title:"",
+            duration_minutes:30,
+            allow_retakes:false,
+            show_correct_answers:true,
+            questions:[blankQuestion()]
+        });
+
+        document.querySelectorAll("[data-edit]").forEach(b=>{
+            b.onclick=async()=>{
+                try{
+                    const data=await rpc("cta_examiner_get",{
+                        p_token:examinerToken,
+                        p_exam_id:b.dataset.edit
+                    });
+                    builder(data);
+                }catch(e){
+                    alert(e.message);
+                }
+            };
+        });
+
+        document.querySelectorAll("[data-toggle]").forEach(b=>{
+            b.onclick=async()=>{
+                try{
+                    await rpc("cta_examiner_set_active",{
+                        p_token:examinerToken,
+                        p_exam_id:b.dataset.toggle,
+                        p_active:b.dataset.active!=="true"
+                    });
+                    dashboard();
+                }catch(e){
+                    alert(e.message);
+                }
+            };
+        });
+
+        document.querySelectorAll("[data-responses]").forEach(b=>{
+            b.onclick=()=>viewResponses(b.dataset.responses);
+        });
+
+    }catch(e){
+        show(`<section class="panel">
+            <h1 class="h">Unable to load examinations</h1>
+            <p class="error">${esc(e.message)}</p>
+            <button id="back">Return to sign in</button>
+        </section>`);
+
+        document.getElementById("back").onclick=logout;
+    }
+}
+
+async function viewResponses(examId){
     try{
-     await rpc("cta_examiner_set_active",{
-      p_token:examinerToken,
-      p_exam_id:b.dataset.toggle,
-      p_active:b.dataset.active!=="true"
-     });
-     dashboard();
-    }catch(e){
-     alert(e.message);
-    }
-   };
-  });
+        const data=await rpc("cta_examiner_responses",{
+            p_token:examinerToken,
+            p_exam_id:examId
+        });
 
- }catch(e){
-  show(`<section class="panel">
-   <h1 class="h">Unable to load examinations</h1>
-   <p class="error">${esc(e.message)}</p>
-   <button id="back">Return to sign in</button>
-  </section>`);
-  document.getElementById("back").onclick=logout;
- }
+        show(`<section class="panel">
+            <div class="row between">
+                <div>
+                    <h1 class="h">Responses</h1>
+                    <p class="sub">${esc(data.exam_title)}</p>
+                </div>
+
+                <button class="secondary" id="backToExams">
+                    Examinations
+                </button>
+            </div>
+
+            <div class="panel" style="background:#eef3fa;margin-top:15px">
+                <p class="muted small">SUBMITTED RESPONSES FOR THIS EXAMINATION</p>
+                <h1 class="h" style="font-size:32px">
+                    ${data.response_count}
+                </h1>
+            </div>
+
+            <h2 class="h">Student Responses</h2>
+
+            ${data.responses.length?`
+                <div style="overflow-x:auto">
+                    <table style="width:100%;border-collapse:collapse;text-align:left">
+                        <thead>
+                            <tr>
+                                <th style="padding:12px;border-bottom:1px solid #dce3ec">Student</th>
+                                <th style="padding:12px;border-bottom:1px solid #dce3ec">Score</th>
+                                <th style="padding:12px;border-bottom:1px solid #dce3ec">Answered</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            ${data.responses.map(r=>`
+                                <tr>
+                                    <td style="padding:12px;border-bottom:1px solid #dce3ec">
+                                        ${esc(r.student_name||"Name not recorded")}
+                                    </td>
+
+                                    <td style="padding:12px;border-bottom:1px solid #dce3ec">
+                                        <strong>${r.score} / ${r.total_questions}</strong>
+                                    </td>
+
+                                    <td style="padding:12px;border-bottom:1px solid #dce3ec">
+                                        ${r.answered}
+                                    </td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `:`
+                <p class="muted">No submitted responses for this examination yet.</p>
+            `}
+        </section>`);
+
+        document.getElementById("backToExams").onclick=dashboard;
+
+    }catch(e){
+        alert(e.message||"Unable to load responses.");
+    }
 }
 
 function blankQuestion(){return {prompt:"",options:["","","",""],correct_option:0}}
