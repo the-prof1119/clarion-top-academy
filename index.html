@@ -13,12 +13,17 @@
 <header class="top"><div class="brand">CLARION TOP ACADEMY <small>CTA EXAMINATION PLATFORM</small></div><div id="topAction"></div></header>
 <main class="wrap" id="app"><section class="panel narrow"><h1 class="h">Loading CTA</h1><p class="sub">Connecting to the examination platform…</p></section></main>
 <div class="footer">Clarion Top Academy (CTA)</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <script>
 (() => {
 "use strict";
 const SUPABASE_URL = "https://rwcchutczyomkttnbntv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_X6h6Aeuds-M5CjgepsYVGA_Yx7ydCOJ";
+if (!window.supabase || !window.supabase.createClient) {
+    document.getElementById("app").innerHTML =
+        '<section class="panel narrow"><h1 class="h">Connection Error</h1><p class="error">Supabase library could not load. Refresh the page or check your internet connection.</p></section>';
+    return;
+}
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById("app"), topAction=document.getElementById("topAction");
 let examinerToken=null, editingExam=null, studentState=null, timerHandle=null;
