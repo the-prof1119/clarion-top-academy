@@ -172,6 +172,7 @@ async function dashboard(){
     }
 }
 
+
 async function viewResponses(examId){
     try{
         const data=await rpc("cta_examiner_responses",{
@@ -206,8 +207,12 @@ async function viewResponses(examId){
                         <thead>
                             <tr>
                                 <th style="padding:12px;border-bottom:1px solid #dce3ec">Student</th>
+
                                 <th style="padding:12px;border-bottom:1px solid #dce3ec">Score</th>
+
                                 <th style="padding:12px;border-bottom:1px solid #dce3ec">Answered</th>
+
+                                <th style="padding:12px;border-bottom:1px solid #dce3ec">Submission Date & Time</th>
                             </tr>
                         </thead>
 
@@ -224,6 +229,16 @@ async function viewResponses(examId){
 
                                     <td style="padding:12px;border-bottom:1px solid #dce3ec">
                                         ${r.answered}
+                                    </td>
+
+                                    <td style="padding:12px;border-bottom:1px solid #dce3ec">
+                                        ${r.submitted_at
+                                            ?new Date(r.submitted_at).toLocaleString("en-NG",{
+                                                timeZone:"Africa/Lagos",
+                                                dateStyle:"medium",
+                                                timeStyle:"short"
+                                            })
+                                            :"Not available"}
                                     </td>
                                 </tr>
                             `).join("")}
