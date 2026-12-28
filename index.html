@@ -113,9 +113,21 @@ async function dashboard(){
                         `:""}
                     </div>
 
-                    <button class="secondary" data-edit="${x.id}">
-                        Open builder
-                    </button>
+                    
+                    <div class="actions">
+                        <button class="secondary" data-edit="${x.id}">
+                            Open builder
+                        </button>
+                    
+                        <button class="secondary" data-duplicate="${x.id}">
+                            Duplicate
+                        </button>
+                    
+                        <button class="danger" data-delete="${x.id}">
+                            Delete
+                        </button>
+                    </div>
+
                 </div>
             `).join(""):'<p class="muted">No examinations have been created yet.</p>'}
         </section>`);
@@ -160,6 +172,73 @@ async function dashboard(){
         document.querySelectorAll("[data-responses]").forEach(b=>{
             b.onclick=()=>viewResponses(b.dataset.responses);
         });
+        
+// DUPLICATE EXAMINATION
+document.querySelectorAll("[data-duplicate]").forEach(b => {
+    b.onclick = async () => {
+        const examId = b.dataset.duplicate;
+
+        if (!confirm(
+            "Do you want to duplicate this examination?"
+        )) return;
+
+        b.disabled = true;
+
+        try {
+            await rpc("cta_examiner_duplicate", {
+                p_token: examinerToken,
+                p_exam_id: examId
+            });
+
+            alert(
+                "Examination duplicated successfully! " +
+                "The new copy has been saved as an unpublished draft."
+            );
+
+            await dashboard();
+
+        } catch (e) {
+            alert(
+                e.message || "Unable to duplicate examination."
+            );
+            b.disabled = false;
+        }
+    };
+});
+
+
+// DELETE EXAMINATION
+document.querySelectorAll("[data-delete]").forEach(b => {
+    b.onclick = async () => {
+        const examId = b.dataset.delete;
+
+        if (!confirm(
+            "WARNING!\n\n" +
+            "Are you sure you want to permanently delete this examination?\n\n" +
+            "All its questions and student response records will also be deleted.\n\n" +
+            "This action cannot be undone."
+        )) return;
+
+        b.disabled = true;
+
+        try {
+            await rpc("cta_examiner_delete", {
+                p_token: examinerToken,
+                p_exam_id: examId
+            });
+
+            alert("Examination deleted successfully.");
+
+            await dashboard();
+
+        } catch (e) {
+            alert(
+                e.message || "Unable to delete examination."
+            );
+            b.disabled = false;
+        }
+    };
+});
 
     }catch(e){
         show(`<section class="panel">
