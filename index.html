@@ -96,23 +96,27 @@ Back
     if (examId) {
         student();
     } else {
+
         show(`
             <section class="panel narrow">
                 <h1 class="h">Clarion Top Academy</h1>
-                <p class="sub">Choose what you want to do.</p>
+
+                <p class="sub">
+                    Choose what you want to do.
+                </p>
 
                 <div class="actions">
-                    <button id="examinerBtn2">Examiner</button>
+                    <button id="examinerBtn2">
+                        Examiner
+                    </button>
                 </div>
+
             </section>
         `);
 
         document.getElementById("examinerBtn2").onclick = loginScreen;
     }
-};
-
-document.getElementById("loginForm").onsubmit = async e => {
-    // existing code continues here...document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();try{const token=await rpc("cta_examiner_login",{p_password:document.getElementById("password").value});if(!token)throw Error("Incorrect password.");examinerToken=token;headerButton();dashboard()}catch(err){msg(err.message||"Unable to sign in.")}}}
+};document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();try{const token=await rpc("cta_examiner_login",{p_password:document.getElementById("password").value});if(!token)throw Error("Incorrect password.");examinerToken=token;headerButton();dashboard()}catch(err){msg(err.message||"Unable to sign in.")}}}
 async function dashboard(){
     try{
         const exams=await rpc("cta_examiner_list",{
