@@ -5,7 +5,29 @@
 <title>Clarion Top Academy (CTA)</title>
 <style>
 :root{--navy:#142b4a;--blue:#2457a7;--pale:#eef3fa;--ink:#172333;--muted:#64748b;--line:#dce3ec;--white:#fff;--green:#16794b;--red:#b42318}
-*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:10px 15px;background:var(--blue);color:#fff;font-weight:700}button.secondary{background:#e8edf5;color:var(--navy);border:1px solid var(--line)}button.danger{background:#a82a2a}button:disabled{opacity:.55;cursor:not-allowed}.top{background:var(--navy);color:white;padding:19px max(20px,calc((100% - 1050px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font-size:20px;font-weight:800;letter-spacing:.3px}.brand small{display:block;font-size:11px;font-weight:500;opacity:.8;letter-spacing:1.5px}.wrap{max-width:950px;margin:32px auto;padding:0 18px}.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:23px;margin-bottom:18px;box-shadow:0 3px 12px #182b4610}.narrow{max-width:440px;margin:55px auto}.h{font-size:23px;font-weight:800;color:var(--navy);margin:0 0 6px}.sub{color:var(--muted);margin:0 0 20px}.field{margin:14px 0}.field label{display:block;font-weight:700;margin-bottom:6px}.field input,.field textarea,.field select{width:100%;border:1px solid #cbd5e1;border-radius:7px;padding:11px;background:#fff;color:var(--ink)}textarea{min-height:82px;resize:vertical}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.muted{color:var(--muted)}.small{font-size:13px}.exam-item{border:1px solid var(--line);border-radius:9px;padding:15px;margin:12px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.qcard{border:1px solid var(--line);border-radius:9px;padding:17px;margin:15px 0}.qhead{font-weight:800;margin-bottom:10px}.option{display:flex;gap:9px;align-items:flex-start;padding:9px;border:1px solid var(--line);border-radius:7px;margin:7px 0;cursor:pointer}.option input{margin-top:4px}.tag{font-size:12px;background:var(--pale);color:var(--navy);padding:4px 8px;border-radius:20px}.timer{font-size:20px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}.notice{padding:12px;border-radius:7px;background:#fff7e6;color:#805500;margin:12px 0}.success{background:#eaf7ef;color:var(--green)}.error{color:var(--red);margin:10px 0}.hidden{display:none!important}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.linkbox{overflow-wrap:anywhere;background:#f1f5f9;border-radius:7px;padding:12px;margin-top:12px}.divider{height:1px;background:var(--line);margin:20px 0}.check{display:flex;gap:9px;align-items:center;margin:12px 0}.check input{width:auto}.footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:10px 15px;background:var(--blue);color:#fff;font-weight:700}button.secondary{background:#e8edf5;color:var(--navy);border:1px solid var(--line)}button.danger{background:#a82a2a}button:disabled{opacity:.55;cursor:not-allowed}.top{background:var(--navy);color:white;padding:19px max(20px,calc((100% - 1050px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font-size:20px;font-weight:800;letter-spacing:.3px}.brand small{display:block;font-size:11px;font-weight:500;opacity:.8;letter-spacing:1.5px}.wrap{max-width:950px;margin:32px auto;padding:0 18px}.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:23px;margin-bottom:18px;box-shadow:0 3px 12px #182b4610}.narrow{max-width:440px;margin:55px auto}.h{font-size:23px;font-weight:800;color:var(--navy);margin:0 0 6px}.sub{color:var(--muted);margin:0 0 20px}.field{margin:14px 0}.field label{display:block;font-weight:700;margin-bottom:6px}.field input,.field textarea,.field select{width:100%;border:1px solid #cbd5e1;border-radius:7px;padding:11px;background:#fff;color:var(--ink)}textarea{min-height:82px;resize:vertical}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.muted{color:var(--muted)}.small{font-size:13px}.exam-item{border:1px solid var(--line);border-radius:9px;padding:15px;margin:12px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}.qcard{border:1px solid var(--line);border-radius:9px;padding:17px;margin:15px 0}.qhead{font-weight:800;margin-bottom:10px}.option{display:flex;gap:9px;align-items:flex-start;padding:9px;border:1px solid var(--line);border-radius:7px;margin:7px 0;cursor:pointer}.option input{margin-top:4px}.option.option-correct{
+    background:#eaf7ef;
+    border:1px solid #16794b;
+    color:#145c3b;
+}
+
+.option.option-wrong{
+    background:#fff0ef;
+    border:1px solid #b42318;
+    color:#8f1d16;
+}
+
+.feedback-correct{
+    color:#16794b;
+    font-weight:700;
+    margin-top:10px;
+}
+
+.feedback-wrong{
+    color:#b42318;
+    font-weight:700;
+    margin-top:10px;
+}.tag{font-size:12px;background:var(--pale);color:var(--navy);padding:4px 8px;border-radius:20px}.timer{font-size:20px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}.notice{padding:12px;border-radius:7px;background:#fff7e6;color:#805500;margin:12px 0}.success{background:#eaf7ef;color:var(--green)}.error{color:var(--red);margin:10px 0}.hidden{display:none!important}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.linkbox{overflow-wrap:anywhere;background:#f1f5f9;border-radius:7px;padding:12px;margin-top:12px}.divider{height:1px;background:var(--line);margin:20px 0}.check{display:flex;gap:9px;align-items:center;margin:12px 0}.check input{width:auto}.footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 @media(max-width:600px){.panel{padding:17px}.top{padding:15px 18px}.exam-item{align-items:flex-start;flex-direction:column}.wrap{margin:20px auto}}
 </style>
 </head>
@@ -335,7 +357,8 @@ function renderResult(r,auto){
     const e=studentState.exam;
     const questions=studentState.displayQuestions;
 
-    show(`<section class="panel narrow">
+    show(`<section class="panel">
+
         <h1 class="h">Examination submitted</h1>
 
         <p class="sub">
@@ -351,34 +374,71 @@ function renderResult(r,auto){
         </p>
 
         ${e.show_correct_answers?`
+
             <div class="divider"></div>
-            <h2 class="h">Correct answers</h2>
+
+            <h2 class="h">Your Examination Feedback</h2>
 
             ${questions.map((q,i)=>{
+
                 const originalIndex=q.originalIndex;
                 const selected=studentState.answers[originalIndex];
                 const originalQuestion=e.questions[originalIndex];
                 const correct=r.correct_answers[originalIndex].correct_option;
 
+                const isCorrect=selected===correct;
+
                 return `
                     <div class="qcard">
-                        <strong>${i+1}. ${esc(q.prompt)}</strong>
 
-                        <p>
-                            Your answer:
-                            ${selected===undefined
-                                ?"Not answered"
-                                :esc(originalQuestion.options[selected])}
-                        </p>
+                        <div class="qhead">
+                            ${i+1}. ${esc(q.prompt)}
+                        </div>
 
-                        <p class="success">
-                            <strong>Correct answer:</strong>
-                            ${esc(originalQuestion.options[correct])}
-                        </p>
+                        ${q.options.map(o=>{
+
+                            const isSelected=selected===o.originalOptionIndex;
+                            const isRight=correct===o.originalOptionIndex;
+
+                            let optionClass="option";
+
+                            if(isSelected && isRight){
+                                optionClass+=" option-correct";
+                            }
+                            else if(isSelected && !isRight){
+                                optionClass+=" option-wrong";
+                            }
+
+                            return `
+                                <div class="${optionClass}">
+                                    <span>
+                                        ${String.fromCharCode(65+q.options.indexOf(o))}.
+                                        ${esc(o.text)}
+                                    </span>
+                                </div>
+                            `;
+
+                        }).join("")}
+
+                        ${isCorrect?`
+                            <p class="feedback-correct">
+                                Correct!
+                            </p>
+                        `:`
+                            <p class="feedback-wrong">
+                                ${selected===undefined?"Not answered.":"Incorrect."}
+                                Correct answer:
+                                ${esc(originalQuestion.options[correct])}
+                            </p>
+                        `}
+
                     </div>
                 `;
+
             }).join("")}
+
         `:"<p>Your result has been recorded.</p>"}
+
     </section>`);
 }
 if(examId)student();else loginScreen();
