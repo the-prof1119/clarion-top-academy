@@ -58,7 +58,61 @@ function msg(t,kind="error"){const el=document.getElementById("message");if(el){
 function rpc(name,args){return db.rpc(name,args).then(({data,error})=>{if(error)throw error;return data})}
 function headerButton(){topAction.innerHTML=examinerToken?'<button class="secondary" id="logoutBtn">Sign out</button>':'<button class="secondary" id="examinerBtn">Examiner</button>';document.getElementById(examinerToken?"logoutBtn":"examinerBtn").onclick=()=>examinerToken?logout():loginScreen()}
 function logout(){examinerToken=null;editingExam=null;headerButton();history.replaceState({}, "", location.pathname);loginScreen()}
-function loginScreen(){headerButton();show(`<section class="panel narrow"><h1 class="h">Examiner access</h1><p class="sub">Enter the shared examiner password to build and publish examinations.</p><form id="loginForm"><div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div><div id="message"></div><button type="submit">Continue</button></form></section>`);document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();try{const token=await rpc("cta_examiner_login",{p_password:document.getElementById("password").value});if(!token)throw Error("Incorrect password.");examinerToken=token;headerButton();dashboard()}catch(err){msg(err.message||"Unable to sign in.")}}}
+function loginScreen(){headerButton();show(`<section class="panel narrow"><h1 class="h">Examiner access</h1><p class="sub">Enter the shared examiner password to build and publish examinations.</p><form id="loginForm">
+
+<div class="field">
+<label for="password">Password</label>
+
+<input
+id="password"
+type="password"
+required
+autocomplete="current-password">
+
+</div>
+
+<div id="message"></div>
+
+<div class="actions">
+
+<button type="submit">
+Continue
+</button>
+
+<button
+type="button"
+class="secondary"
+id="backHome">
+
+Back
+</button>
+
+</div>
+
+</form></section>`);document.getElementById("backHome").onclick = () => {
+
+    history.replaceState({}, "", location.pathname);
+
+    if (examId) {
+        student();
+    } else {
+        show(`
+            <section class="panel narrow">
+                <h1 class="h">Clarion Top Academy</h1>
+                <p class="sub">Choose what you want to do.</p>
+
+                <div class="actions">
+                    <button id="examinerBtn2">Examiner</button>
+                </div>
+            </section>
+        `);
+
+        document.getElementById("examinerBtn2").onclick = loginScreen;
+    }
+};
+
+document.getElementById("loginForm").onsubmit = async e => {
+    // existing code continues here...document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();try{const token=await rpc("cta_examiner_login",{p_password:document.getElementById("password").value});if(!token)throw Error("Incorrect password.");examinerToken=token;headerButton();dashboard()}catch(err){msg(err.message||"Unable to sign in.")}}}
 async function dashboard(){
     try{
         const exams=await rpc("cta_examiner_list",{
@@ -533,7 +587,27 @@ function renderResult(r,auto){
 
         `:"<p>Your result has been recorded.</p>"}
 
-    </section>`);
+    <div class="actions">
+    <button id="retakeExam">
+        Take the Examination Again
+    </button>
+</div>
+
+</section>`);
+
+const retakeBtn = document.getElementById("retakeExam");
+
+if (retakeBtn) {
+    retakeBtn.onclick = () => {
+
+        studentState.answers = {};
+        studentState.startedAt = null;
+        studentState.attemptId = null;
+        studentState.submitted = false;
+
+        renderStudentIntro();
+    };
+}
 }
 if(examId)student();else loginScreen();
 })();
