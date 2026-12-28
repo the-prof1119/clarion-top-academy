@@ -252,10 +252,135 @@ async function student(){
 
 function renderStudentIntro(){const e=studentState.exam;show(`<section class="panel narrow"><h1 class="h">${esc(e.title)}</h1><p class="sub">Clarion Top Academy examination</p><div class="field"><label for="studentName">Full Name</label><input id="studentName" type="text" placeholder="Enter your full name" required maxlength="120"></div><p><strong>Time allowed:</strong> ${e.duration_minutes} minutes</p><p><strong>Questions:</strong> ${e.questions.length}</p><div class="notice">The examination will begin when you select Start examination. Your answers will be submitted automatically when the timer reaches zero.</div><div id="message"></div><button id="start">Start examination</button></section>`);document.getElementById("start").onclick=startExam}
 async function startExam(){const name=document.getElementById("studentName").value.trim();if(!name){msg("Please enter your full name.");return}try{const r=await rpc("cta_student_start",{p_exam_id:examId,p_browser_id:browserId(),p_student_name:name});if(r.error)throw Error(r.error);studentState.studentName=name;studentState.attemptId=r.attempt_id;studentState.startedAt=Date.now();renderQuestions();startTimer()}catch(e){msg(e.message||"Unable to start examination.")}}
-function renderQuestions(){const e=studentState.exam;show(`<section class="panel"><div class="row between"><div><h1 class="h">${esc(e.title)}</h1><p class="sub">Select one answer for each question.</p></div><div class="timer" id="timer"></div></div><div id="questionList">${e.questions.map((q,i)=>`<div class="qcard"><div class="qhead">${i+1}. ${esc(q.prompt)}</div>${q.options.map((o,k)=>`<label class="option"><input type="radio" name="q${i}" value="${k}"><span>${String.fromCharCode(65+k)}. ${esc(o)}</span></label>`).join("")}</div>`).join("")}</div><div class="row between"><span class="muted small" id="progress">0 of ${e.questions.length} answered</span><button id="submitExam">Submit examination</button></div></section>`);document.querySelectorAll('#questionList input[type=radio]').forEach(r=>r.onchange=()=>{const i=Number(r.name.slice(1));studentState.answers[i]=Number(r.value);document.getElementById("progress").textContent=Object.keys(studentState.answers).length+" of "+e.questions.length+" answered"});document.getElementById("submitExam").onclick=()=>submitExam(false)}
+function shuffleArray(array){
+    const shuffled=[...array];
+
+    for(let i=shuffled.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+
+    return shuffled;
+}
+function renderQuestions(){
+    const e=studentState.exam;
+
+    const displayQuestions=shuffleArray(
+        e.questions.map((q,originalIndex)=>({
+            ...q,
+            originalIndex,
+            options:shuffleArray(
+                q.options.map((text,originalOptionIndex)=>({
+                    text,
+                    originalOptionIndex
+                }))
+            )
+        }))
+    );
+
+    studentState.displayQuestions=displayQuestions;
+
+    show(`<section class="panel">
+        <div class="row between">
+            <div>
+                <h1 class="h">${esc(e.title)}</h1>
+                <p class="sub">Select one answer for each question.</p>
+            </div>
+            <div class="timer" id="timer"></div>
+        </div>
+
+        <div id="questionList">
+            ${displayQuestions.map((q,i)=>`
+                <div class="qcard">
+                    <div class="qhead">${i+1}. ${esc(q.prompt)}</div>
+
+                    ${q.options.map((o,k)=>`
+                        <label class="option">
+                            <input type="radio"
+                                name="q${q.originalIndex}"
+                                value="${o.originalOptionIndex}">
+
+                            <span>${String.fromCharCode(65+k)}. ${esc(o.text)}</span>
+                        </label>
+                    `).join("")}
+                </div>
+            `).join("")}
+        </div>
+
+        <div class="row between">
+            <span class="muted small" id="progress">
+                0 of ${e.questions.length} answered
+            </span>
+            <button id="submitExam">Submit examination</button>
+        </div>
+    </section>`);
+
+    document.querySelectorAll('#questionList input[type=radio]').forEach(r=>{
+        r.onchange=()=>{
+            const i=Number(r.name.slice(1));
+
+            studentState.answers[i]=Number(r.value);
+
+            document.getElementById("progress").textContent=
+                Object.keys(studentState.answers).length+
+                " of "+e.questions.length+" answered";
+        };
+    });
+
+    document.getElementById("submitExam").onclick=()=>submitExam(false);
+}
 function startTimer(){let remaining=studentState.exam.duration_minutes*60;const tick=()=>{const m=Math.floor(remaining/60),s=remaining%60;const el=document.getElementById("timer");if(el)el.textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");if(remaining<=0){clearInterval(timerHandle);submitExam(true);return}remaining--};tick();timerHandle=setInterval(tick,1000)}
 async function submitExam(auto){if(studentState.submitted)return;if(!auto&&!confirm("Submit your examination now?"))return;studentState.submitted=true;clearInterval(timerHandle);document.querySelectorAll("button").forEach(b=>b.disabled=true);try{const result=await rpc("cta_student_submit",{p_attempt_id:studentState.attemptId,p_answers:studentState.answers});renderResult(result,auto)}catch(e){studentState.submitted=false;show(`<section class="panel"><h1 class="h">Submission could not be confirmed</h1><p class="error">${esc(e.message)}</p><p>Your answers are still present in this browser. Check your connection and submit again.</p><button id="retry">Submit answers</button></section>`);document.getElementById("retry").onclick=()=>submitExam(true)}}
-function renderResult(r,auto){const e=studentState.exam;show(`<section class="panel narrow"><h1 class="h">Examination submitted</h1><p class="sub">${auto?"The time allowed has ended.":"Your answers have been submitted."}</p><p><strong>Score:</strong> ${r.score} / ${r.total_questions}</p><p><strong>Answered:</strong> ${r.answered} / ${r.total_questions}</p>${e.show_correct_answers?`<div class="divider"></div><h2 class="h">Correct answers</h2>${e.questions.map((q,i)=>`<div class="qcard"><strong>${i+1}. ${esc(q.prompt)}</strong><p>Your answer: ${studentState.answers[i]===undefined?"Not answered":esc(q.options[studentState.answers[i]])}</p><p class="success"><strong>Correct answer:</strong> ${esc(q.options[r.correct_answers[i].correct_option])}</p></div>`).join("")}`:"<p>Your result has been recorded.</p>"}</section>`)}
+function renderResult(r,auto){
+    const e=studentState.exam;
+    const questions=studentState.displayQuestions;
+
+    show(`<section class="panel narrow">
+        <h1 class="h">Examination submitted</h1>
+
+        <p class="sub">
+            ${auto?"The time allowed has ended.":"Your answers have been submitted."}
+        </p>
+
+        <p>
+            <strong>Score:</strong> ${r.score} / ${r.total_questions}
+        </p>
+
+        <p>
+            <strong>Answered:</strong> ${r.answered} / ${r.total_questions}
+        </p>
+
+        ${e.show_correct_answers?`
+            <div class="divider"></div>
+            <h2 class="h">Correct answers</h2>
+
+            ${questions.map((q,i)=>{
+                const originalIndex=q.originalIndex;
+                const selected=studentState.answers[originalIndex];
+                const originalQuestion=e.questions[originalIndex];
+                const correct=r.correct_answers[originalIndex].correct_option;
+
+                return `
+                    <div class="qcard">
+                        <strong>${i+1}. ${esc(q.prompt)}</strong>
+
+                        <p>
+                            Your answer:
+                            ${selected===undefined
+                                ?"Not answered"
+                                :esc(originalQuestion.options[selected])}
+                        </p>
+
+                        <p class="success">
+                            <strong>Correct answer:</strong>
+                            ${esc(originalQuestion.options[correct])}
+                        </p>
+                    </div>
+                `;
+            }).join("")}
+        `:"<p>Your result has been recorded.</p>"}
+    </section>`);
+}
 if(examId)student();else loginScreen();
 })();
 </script>
