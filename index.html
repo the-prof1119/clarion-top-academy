@@ -29,6 +29,38 @@
     margin-top:10px;
 }.tag{font-size:12px;background:var(--pale);color:var(--navy);padding:4px 8px;border-radius:20px}.timer{font-size:20px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}.notice{padding:12px;border-radius:7px;background:#fff7e6;color:#805500;margin:12px 0}.success{background:#eaf7ef;color:var(--green)}.error{color:var(--red);margin:10px 0}.hidden{display:none!important}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.linkbox{overflow-wrap:anywhere;background:#f1f5f9;border-radius:7px;padding:12px;margin-top:12px}.divider{height:1px;background:var(--line);margin:20px 0}.check{display:flex;gap:9px;align-items:center;margin:12px 0}.check input{width:auto}.footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 @media(max-width:600px){.panel{padding:17px}.top{padding:15px 18px}.exam-item{align-items:flex-start;flex-direction:column}.wrap{margin:20px auto}}
+
+.candidate-row {
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:12px;
+  margin:9px 0;
+}
+.candidate-row label {
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+  cursor:pointer;
+}
+.candidate-details {
+  flex:1;
+  min-width:0;
+}
+.candidate-details strong {
+  display:block;
+}
+.candidate-details .small {
+  margin-top:3px;
+}
+.otp-box {
+  font-size:23px;
+  font-weight:800;
+  letter-spacing:3px;
+  padding:14px;
+  background:#eef3fa;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
 </style>
 </head>
 <body>
@@ -129,7 +161,15 @@ async function dashboard(){
                     <h1 class="h">Examinations</h1>
                     <p class="sub">Create and publish examinations for students.</p>
                 </div>
-                <button id="newExam">Build an examination</button>
+                <div class="actions">
+                  <button id="newExam">Build an examination</button>
+                  <button class="secondary" id="candidateLibraryBtn">
+                    Candidate Library
+                  </button>
+                  <button class="secondary" id="registrationLinkBtn">
+                    Create Registration Link
+                  </button>
+                </div>
             </div>
 
             <div id="message"></div>
@@ -394,6 +434,260 @@ async function viewResponses(examId){
     }
 }
 
+    // ============================================
+// CANDIDATE REGISTRATION
+// ============================================
+
+async function registrationScreen(linkToken) {
+  headerButton();
+
+  show(`
+    <section class="panel narrow">
+      <h1 class="h">Candidate Registration</h1>
+      <p class="sub">Complete the registration form below.</p>
+
+      <form id="candidateRegistrationForm">
+
+        <div class="field">
+          <label>Full Name</label>
+          <input id="regName" required maxlength="120">
+        </div>
+
+        <div class="field">
+          <label>Personal Password</label>
+          <input id="regPassword" type="password"
+            required minlength="6" autocomplete="new-password">
+        </div>
+
+        <div class="field">
+          <label id="customFieldLabel">Additional Information</label>
+          <textarea id="regCustom" required></textarea>
+        </div>
+
+        <div id="message"></div>
+
+        <button type="submit">Complete Registration</button>
+      </form>
+    </section>
+  `);
+
+  // The registration link's field label is supplied by the
+  // registration-link RPC when the link is created.
+  document.getElementById("candidateRegistrationForm").onsubmit =
+    async event => {
+      event.preventDefault();
+
+      const name = document.getElementById("regName").value.trim();
+      const password = document.getElementById("regPassword").value;
+      const custom = document.getElementById("regCustom").value.trim();
+
+      if (!name || !password || !custom) {
+        msg("Please complete all three fields.");
+        return;
+      }
+
+      try {
+        await rpc("cta_candidate_register", {
+          p_link_token: linkToken,
+          p_full_name: name,
+          p_password: password,
+          p_custom_value: custom
+        });
+
+        show(`
+          <section class="panel narrow">
+            <h1 class="h">Registration Successful</h1>
+            <p class="notice success">
+              Your registration has been saved successfully.
+            </p>
+          </section>
+        `);
+
+      } catch (error) {
+        msg(error.message || "Registration failed.");
+      }
+    };
+}
+
+
+// ============================================
+// CREATE A CANDIDATE REGISTRATION LINK
+// ============================================
+
+async function createRegistrationLink() {
+  const label = prompt(
+    "What should the third registration field be called?\n\n" +
+    "Examples: Subjects, JAMB Subjects, Subject Combination, Work Experience"
+  );
+
+  if (!label || !label.trim()) return;
+
+  try {
+    const result = await rpc("cta_create_registration_link", {
+      p_token: examinerToken,
+      p_field_label: label.trim()
+    });
+
+    const link =
+      location.origin + location.pathname +
+      "?register=" + encodeURIComponent(result.registration_token);
+
+    show(`
+      <section class="panel">
+        <h1 class="h">Candidate Registration Link</h1>
+        <p class="sub">
+          Share this link with students so they can register.
+        </p>
+
+        <div class="notice">
+          Registration fields: Full Name, Personal Password and
+          ${esc(result.field_label || label)}.
+        </div>
+
+        <div class="linkbox">${esc(link)}</div>
+
+        <div class="actions">
+          <button id="copyRegistrationLink">Copy Registration Link</button>
+          <button class="secondary" id="backCandidates">
+            Candidate Library
+          </button>
+        </div>
+      </section>
+    `);
+
+    document.getElementById("copyRegistrationLink").onclick =
+      () => navigator.clipboard.writeText(link);
+
+    document.getElementById("backCandidates").onclick =
+      candidateLibrary;
+
+  } catch (error) {
+    alert(error.message || "Could not create registration link.");
+  }
+}
+
+
+// ============================================
+// CANDIDATE LIBRARY
+// ============================================
+
+async function candidateLibrary() {
+  try {
+    const candidates = await rpc("cta_examiner_candidates", {
+      p_token: examinerToken
+    });
+
+    show(`
+      <section class="panel">
+        <div class="row between">
+          <div>
+            <h1 class="h">Candidate Library</h1>
+            <p class="sub">
+              Registered candidates available for future examinations.
+            </p>
+          </div>
+          <button class="secondary" id="candidateDashboard">
+            Examinations
+          </button>
+        </div>
+
+        <div class="actions">
+          <button id="newRegistrationLink">
+            Create Registration Link
+          </button>
+        </div>
+
+        <div id="message"></div>
+
+        ${
+          candidates.length
+          ? candidates.map(c => `
+            <div class="candidate-row">
+              <div class="candidate-details">
+                <strong>${esc(c.full_name)}</strong>
+
+                <div class="small muted">
+                  Password:
+                  ${c.password_configured
+                    ? "Configured"
+                    : "Not configured"}
+                </div>
+
+                <div class="small">
+                  <strong>Additional information:</strong>
+                  ${esc(c.custom_field_value || "Not supplied")}
+                </div>
+              </div>
+            </div>
+          `).join("")
+          : `<p class="muted">No candidates registered yet.</p>`
+        }
+      </section>
+    `);
+
+    document.getElementById("candidateDashboard").onclick = dashboard;
+    document.getElementById("newRegistrationLink").onclick =
+      createRegistrationLink;
+
+  } catch (error) {
+    alert(error.message || "Unable to load candidates.");
+  }
+}
+
+
+// ============================================
+// EXAM-SPECIFIC OTP DASHBOARD
+// ============================================
+
+async function viewExamOtps(examId) {
+  try {
+    const data = await rpc("cta_examiner_exam_otps", {
+      p_token: examinerToken,
+      p_exam_id: examId
+    });
+
+    const candidates = Array.isArray(data) ? data : data.candidates || [];
+
+    show(`
+      <section class="panel">
+        <div class="row between">
+          <div>
+            <h1 class="h">Examination OTPs</h1>
+            <p class="sub">
+              Each OTP belongs to one candidate and this examination only.
+            </p>
+          </div>
+          <button class="secondary" id="backDashboard">
+            Examinations
+          </button>
+        </div>
+
+        ${candidates.length ? candidates.map(c => `
+          <div class="candidate-row">
+            <strong>${esc(c.full_name || c.student_name || "Candidate")}</strong>
+
+            <div class="small muted">
+              ${esc(c.custom_field_value || "")}
+            </div>
+
+            <div class="otp-box">${esc(c.otp || "Unavailable")}</div>
+
+            <div class="small">
+              ${c.used
+                ? "OTP USED — permanently invalid"
+                : "OTP not yet used"}
+            </div>
+          </div>
+        `).join("") : `<p>No candidates have been assigned.</p>`}
+      </section>
+    `);
+
+    document.getElementById("backDashboard").onclick = dashboard;
+
+  } catch (error) {
+    alert(error.message || "Unable to retrieve examination OTPs.");
+  }
+}
 function blankQuestion(){return {prompt:"",options:["","","",""],correct_option:0}}
 function builder(exam){editingExam=exam;const qs=exam.questions?.length?exam.questions:[blankQuestion()];show(`<section class="panel"><div class="row between"><div><h1 class="h">Examination builder</h1><p class="sub">Add questions and set the examination rules.</p></div><button class="secondary" id="dashboard">Examinations</button></div><div class="field"><label>Examination title</label><input id="title" value="${esc(exam.title)}" required></div><div class="field"><label>Examination time (minutes)</label><input id="duration" type="number" min="1" step="1" value="${exam.duration_minutes||30}" required></div><label class="check"><input id="retakes" type="checkbox" ${exam.allow_retakes?"checked":""}> Allow students to retake this examination as many times as they want</label><label class="check"><input id="answers" type="checkbox" ${exam.show_correct_answers!==false?"checked":""}> Show correct answers at the end of the examination</label><div class="divider"></div><div class="row between"><h2 class="h">Questions</h2><span class="tag" id="qcount">${qs.length} questions</span></div><div id="questions">${qs.map((q,i)=>questionEditor(q,i)).join("")}</div><button class="secondary" id="addQuestion">+ Add question</button><div id="message"></div><div class="actions"><button id="savePublish">Save and publish</button><button class="secondary" id="saveDraft">Save without publishing</button></div><p class="small muted">Publishing makes the student examination link available.</p><div id="publishedLink"></div></section>`);document.getElementById("dashboard").onclick=dashboard;document.getElementById("addQuestion").onclick=()=>{const box=document.getElementById("questions"),n=box.children.length;box.insertAdjacentHTML("beforeend",questionEditor(blankQuestion(),n));updateQuestionLabels()};document.getElementById("savePublish").onclick=()=>saveExam(true);document.getElementById("saveDraft").onclick=()=>saveExam(false);document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{b.closest(".qcard").remove();renumber()})}
 function questionEditor(q,i){return `<div class="qcard"><div class="row between"><div class="qhead">Question <span class="qnum">${i+1}</span></div><button type="button" class="danger small" data-remove>Remove question</button></div><div class="field"><label>Question</label><textarea class="prompt" required>${esc(q.prompt)}</textarea></div>${[0,1,2,3].map(k=>`<div class="field"><label>Option ${String.fromCharCode(65+k)}</label><div class="row"><input class="opt" data-option="${k}" value="${esc(q.options?.[k]||"")}" required><label class="check"><input type="radio" name="correct${i}" value="${k}" ${Number(q.correct_option)===k?"checked":""}> Correct answer</label></div></div>`).join("")}</div>`}
