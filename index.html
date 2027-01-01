@@ -197,6 +197,9 @@ async function dashboard(){
                                     data-responses="${x.id}">
                                     View Responses
                                 </button>
+                                <button class="secondary" data-otps="${x.id}">
+                                  View Candidate OTPs
+                                </button>
 
                                 <button class="${x.is_active?"danger":"secondary"}"
                                     data-toggle="${x.id}"
@@ -237,6 +240,11 @@ async function dashboard(){
             show_correct_answers:true,
             questions:[blankQuestion()]
         });
+        document.getElementById("candidateLibraryBtn").onclick =
+  candidateLibrary;
+
+document.getElementById("registrationLinkBtn").onclick =
+  createRegistrationLink;
 
         document.querySelectorAll("[data-edit]").forEach(b=>{
             b.onclick=async()=>{
