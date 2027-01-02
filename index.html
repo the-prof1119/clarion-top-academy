@@ -452,6 +452,9 @@ async function viewResponses(examId){
 
 async function registrationScreen(linkToken) {
   headerButton();
+    const fieldLabel =
+  new URLSearchParams(location.search).get("field") ||
+  "Additional Information";
 
   show(`
     <section class="panel narrow">
@@ -472,7 +475,7 @@ async function registrationScreen(linkToken) {
         </div>
 
         <div class="field">
-          <label id="customFieldLabel">Additional Information</label>
+          <label id="customFieldLabel">${esc(fieldLabel)}</label>
           <textarea id="regCustom" required></textarea>
         </div>
 
@@ -1342,6 +1345,17 @@ function restoreStudentSession(session) {
 
   studentState.answers = session.answers || {};
 
+try {
+  const localAnswers = JSON.parse(
+    localStorage.getItem("cta_answers_" + examId) || "{}"
+  );
+
+  studentState.answers = {
+    ...studentState.answers,
+    ...localAnswers
+  };
+} catch (_) {}
+
   studentState.expiresAt =
     new Date(session.expires_at).getTime();
 
@@ -1754,11 +1768,19 @@ async function submitExam(auto) {
 
         `:"<p>Your result has been recorded.</p>"}
 
+    ${studentState.exam.access_mode === "selected"
+  ? `<p class="notice">
+       This examination attempt has ended. Your one-time password
+       cannot be used again.
+     </p>`
+  : `
     <div class="actions">
-    <button id="retakeExam">
+      <button id="retakeExam">
         Take the Examination Again
-    </button>
-</div>
+      </button>
+    </div>
+  `
+}
 
 </section>`);
 
@@ -1776,7 +1798,15 @@ if (retakeBtn) {
     };
 }
 }
-if(examId)student();else loginScreen();
+const registrationToken = params.get("register");
+
+if (registrationToken) {
+  registrationScreen(registrationToken);
+} else if (examId) {
+  student();
+} else {
+  loginScreen();
+}
 })();
 </script>
 </body></html>
