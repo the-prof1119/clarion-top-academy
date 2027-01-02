@@ -502,8 +502,8 @@ async function registrationScreen(linkToken) {
       }
 
       try {
-        await rpc("cta_candidate_register", {
-          p_link_token: linkToken,
+        const result = await rpc("cta_candidate_register", {
+          p_registration_token: linkToken,
           p_full_name: name,
           p_password: password,
           p_custom_value: custom
@@ -544,8 +544,9 @@ async function createRegistrationLink() {
     });
 
     const link =
-      location.origin + location.pathname +
-      "?register=" + encodeURIComponent(result.registration_token);
+  location.origin + location.pathname +
+  "?register=" + encodeURIComponent(result.registration_token) +
+  "&field=" + encodeURIComponent(result.field_label || label.trim());
 
     show(`
       <section class="panel">
