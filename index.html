@@ -884,11 +884,15 @@ async function builder(exam) {
   document.getElementById("dashboard").onclick = dashboard;
 
   document.querySelectorAll('input[name="accessMode"]').forEach(radio => {
-    radio.onchange = () => {
-      document.getElementById("candidateSelection")
-        .classList.toggle("hidden", radio.value !== "selected");
-    };
-  });
+  radio.onchange = () => {
+    const selectedMode = document.querySelector(
+      'input[name="accessMode"]:checked'
+    ).value;
+
+    document.getElementById("candidateSelection")
+      .classList.toggle("hidden", selectedMode !== "selected");
+  };
+});
 
   document.getElementById("builderRegistrationLink").onclick =
     createRegistrationLink;
