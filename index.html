@@ -1192,12 +1192,25 @@ function renderStudentIntro() {
           <h2 class="h">Candidate Verification</h2>
 
           <div class="field">
-            <label>Registration Password</label>
-            <input id="candidatePassword"
-              type="password"
-              autocomplete="current-password"
-              required>
-          </div>
+    <label>Registration Password</label>
+
+    <div class="row">
+        <input
+            id="candidatePassword"
+            type="password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button
+            type="button"
+            class="secondary"
+            id="toggleCandidatePassword"
+        >
+            Show
+        </button>
+    </div>
+</div>
 
           <div id="message"></div>
 
@@ -1232,11 +1245,30 @@ function renderStudentIntro() {
   `);
 
   if (selected) {
+
+    document.getElementById("toggleCandidatePassword").onclick =
+        function () {
+
+            const password =
+                document.getElementById("candidatePassword");
+
+            if (password.type === "password") {
+                password.type = "text";
+                this.textContent = "Hide";
+            } else {
+                password.type = "password";
+                this.textContent = "Show";
+            }
+        };
+
     document.getElementById("verifyCandidate").onclick =
-      verifySelectedCandidate;
-  } else {
+        verifySelectedCandidate;
+
+} else {
+
     document.getElementById("start").onclick = startPublicExam;
-  }
+
+}
 }
 
 
