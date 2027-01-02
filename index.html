@@ -658,22 +658,32 @@ async function candidateLibrary() {
           candidates.length
           ? candidates.map(c => `
             <div class="candidate-row">
-              <div class="candidate-details">
-                <strong>${esc(c.full_name)}</strong>
+  <div class="row between">
 
-                <div class="small muted">
-                  Password:
-                  ${c.password_configured
-                    ? "Configured"
-                    : "Not configured"}
-                </div>
+    <div class="candidate-details">
+      <strong>${esc(c.full_name)}</strong>
 
-                <div class="small">
-                  <strong>Additional information:</strong>
-                  ${esc(c.custom_field_value || "Not supplied")}
-                </div>
-              </div>
-            </div>
+      <div class="small muted">
+        Password:
+        ${c.password_configured
+          ? "Configured"
+          : "Not configured"}
+      </div>
+
+      <div class="small">
+        <strong>Additional information:</strong>
+        ${esc(c.custom_field_value || "Not supplied")}
+      </div>
+    </div>
+
+    <button
+      class="danger"
+      data-delete-candidate="${esc(c.id)}">
+      Delete
+    </button>
+
+  </div>
+</div>
           `).join("")
           : `<p class="muted">No candidates registered yet.</p>`
         }
@@ -683,6 +693,48 @@ async function candidateLibrary() {
     document.getElementById("candidateDashboard").onclick = dashboard;
     document.getElementById("newRegistrationLink").onclick =
       createRegistrationLink;
+
+      // DELETE REGISTERED CANDIDATE
+document.querySelectorAll("[data-delete-candidate]").forEach(button => {
+
+  button.onclick = async () => {
+
+    const candidateId = button.dataset.deleteCandidate;
+
+    if (!confirm(
+      "Are you sure you want to permanently delete this candidate?\n\n" +
+      "Their registration and all examination OTPs will be deleted.\n\n" +
+      "Their previous examination attempts, scores and results will be preserved.\n\n" +
+      "This action cannot be undone."
+    )) return;
+
+    button.disabled = true;
+
+    try {
+
+      await rpc("cta_examiner_delete_candidate", {
+        p_token: examinerToken,
+        p_candidate_id: candidateId
+      });
+
+      alert(
+        "Candidate and examination OTPs deleted successfully.\n\n" +
+        "Previous examination results have been preserved."
+      );
+
+      await candidateLibrary();
+
+    } catch (error) {
+
+      alert(error.message || "Unable to delete candidate.");
+
+      button.disabled = false;
+
+    }
+
+  };
+
+});
 
   } catch (error) {
     alert(error.message || "Unable to load candidates.");
