@@ -87,7 +87,19 @@ const params=new URLSearchParams(location.search);
 const examId=params.get("exam");
 function show(html){app.innerHTML=html}
 function msg(t,kind="error"){const el=document.getElementById("message");if(el){el.textContent=t;el.className=kind==="success"?"notice success":"error"}else alert(t)}
-function rpc(name,args){return db.rpc(name,args).then(({data,error})=>{if(error)throw error;return data})}
+function rpc(name, args) {
+  return Promise.race([
+    db.rpc(name, args).then(({ data, error }) => {
+      if (error) throw error;
+      return data;
+    }),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(
+        new Error("Connection timed out while contacting the examination platform. Please refresh and try again.")
+      ), 15000)
+    )
+  ]);
+}
 function headerButton(){topAction.innerHTML=examinerToken?'<button class="secondary" id="logoutBtn">Sign out</button>':'<button class="secondary" id="examinerBtn">Examiner</button>';document.getElementById(examinerToken?"logoutBtn":"examinerBtn").onclick=()=>examinerToken?logout():loginScreen()}
 function logout(){examinerToken=null;editingExam=null;headerButton();history.replaceState({}, "", location.pathname);loginScreen()}
 function loginScreen(){headerButton();show(`<section class="panel narrow"><h1 class="h">Examiner access</h1><p class="sub">Enter the shared examiner password to build and publish examinations.</p><form id="loginForm">
