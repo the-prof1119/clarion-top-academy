@@ -481,10 +481,26 @@ async function registrationScreen(linkToken) {
         </div>
 
         <div class="field">
-          <label>Personal Password</label>
-          <input id="regPassword" type="password"
-            required minlength="6" autocomplete="new-password">
-        </div>
+    <label>Personal Password</label>
+
+    <div class="row">
+        <input
+            id="regPassword"
+            type="password"
+            required
+            minlength="6"
+            autocomplete="new-password"
+        >
+
+        <button
+            type="button"
+            class="secondary"
+            id="toggleRegPassword"
+        >
+            Show
+        </button>
+    </div>
+</div>
 
         <div class="field">
           <label id="customFieldLabel">${esc(fieldLabel)}</label>
@@ -500,6 +516,17 @@ async function registrationScreen(linkToken) {
 
   // The registration link's field label is supplied by the
   // registration-link RPC when the link is created.
+    document.getElementById("toggleRegPassword").onclick = function () {
+    const password = document.getElementById("regPassword");
+
+    if (password.type === "password") {
+        password.type = "text";
+        this.textContent = "Hide";
+    } else {
+        password.type = "password";
+        this.textContent = "Show";
+    }
+};
   document.getElementById("candidateRegistrationForm").onsubmit =
     async event => {
       event.preventDefault();
@@ -997,22 +1024,14 @@ async function saveExam(publish) {
     editingExam.id = saved.id;
     editingExam.access_mode = accessMode;
 
-    // Save the candidate assignments.
     if (accessMode === "selected") {
-      await rpc("cta_examiner_set_exam_candidates", {
-        p_token: examinerToken,
-        p_exam_id: saved.id,
-        p_candidate_ids: candidateIds
-      });
-
-      // Generate OTPs when publishing. The SQL function must
-      // preserve OTPs already issued or consumed.
-      // Generate OTPs for candidates assigned to this examination.
-        await rpc("cta_examiner_generate_exam_otps", {
-          p_token: examinerToken,
-          p_exam_id: saved.id
-        });
-    }
+  await rpc("cta_examiner_set_exam_candidates", {
+    p_token: examinerToken,
+    p_exam_id: saved.id,
+    p_candidate_ids: candidateIds
+  });
+}
+      
     const link =
       location.origin + location.pathname +
       "?exam=" + encodeURIComponent(saved.id);
