@@ -722,25 +722,8 @@ async function builder(exam) {
     alert("Unable to load candidate library: " + error.message);
   }
 
-  let selectedIds = new Set(exam.candidate_ids || []);
-
-  // If this is an existing examination, recover its selected candidates.
-  if (exam.id) {
-    try {
-      const existing = await rpc("cta_examiner_exam_otps", {
-        p_token: examinerToken,
-        p_exam_id: exam.id
-      });
-
-      const rows = Array.isArray(existing)
-        ? existing
-        : existing.candidates || [];
-
-      rows.forEach(c => {
-        if (c.candidate_id) selectedIds.add(c.candidate_id);
-      });
-    } catch (_) {}
-  }
+  // Only use the candidates currently assigned to this examination.
+let selectedIds = new Set(exam.candidate_ids || []);
 
   show(`
     <section class="panel">
@@ -1012,13 +995,11 @@ async function saveExam(publish) {
 
       // Generate OTPs when publishing. The SQL function must
       // preserve OTPs already issued or consumed.
-      if (publish) {
+      // Generate OTPs for candidates assigned to this examination.
         await rpc("cta_examiner_generate_exam_otps", {
           p_token: examinerToken,
           p_exam_id: saved.id
         });
-      }
-    }
 
     const link =
       location.origin + location.pathname +
