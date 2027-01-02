@@ -1012,7 +1012,7 @@ async function saveExam(publish) {
           p_token: examinerToken,
           p_exam_id: saved.id
         });
-
+    }
     const link =
       location.origin + location.pathname +
       "?exam=" + encodeURIComponent(saved.id);
