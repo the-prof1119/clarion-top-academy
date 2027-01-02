@@ -278,6 +278,10 @@ document.getElementById("registrationLinkBtn").onclick =
         document.querySelectorAll("[data-responses]").forEach(b=>{
             b.onclick=()=>viewResponses(b.dataset.responses);
         });
+
+        document.querySelectorAll("[data-otps]").forEach(button => {
+          button.onclick = () => viewExamOtps(button.dataset.otps);
+        });
         
 // DUPLICATE EXAMINATION
 document.querySelectorAll("[data-duplicate]").forEach(b => {
@@ -697,117 +701,974 @@ async function viewExamOtps(examId) {
   }
 }
 function blankQuestion(){return {prompt:"",options:["","","",""],correct_option:0}}
-function builder(exam){editingExam=exam;const qs=exam.questions?.length?exam.questions:[blankQuestion()];show(`<section class="panel"><div class="row between"><div><h1 class="h">Examination builder</h1><p class="sub">Add questions and set the examination rules.</p></div><button class="secondary" id="dashboard">Examinations</button></div><div class="field"><label>Examination title</label><input id="title" value="${esc(exam.title)}" required></div><div class="field"><label>Examination time (minutes)</label><input id="duration" type="number" min="1" step="1" value="${exam.duration_minutes||30}" required></div><label class="check"><input id="retakes" type="checkbox" ${exam.allow_retakes?"checked":""}> Allow students to retake this examination as many times as they want</label><label class="check"><input id="answers" type="checkbox" ${exam.show_correct_answers!==false?"checked":""}> Show correct answers at the end of the examination</label><div class="divider"></div><div class="row between"><h2 class="h">Questions</h2><span class="tag" id="qcount">${qs.length} questions</span></div><div id="questions">${qs.map((q,i)=>questionEditor(q,i)).join("")}</div><button class="secondary" id="addQuestion">+ Add question</button><div id="message"></div><div class="actions"><button id="savePublish">Save and publish</button><button class="secondary" id="saveDraft">Save without publishing</button></div><p class="small muted">Publishing makes the student examination link available.</p><div id="publishedLink"></div></section>`);document.getElementById("dashboard").onclick=dashboard;document.getElementById("addQuestion").onclick=()=>{const box=document.getElementById("questions"),n=box.children.length;box.insertAdjacentHTML("beforeend",questionEditor(blankQuestion(),n));updateQuestionLabels()};document.getElementById("savePublish").onclick=()=>saveExam(true);document.getElementById("saveDraft").onclick=()=>saveExam(false);document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{b.closest(".qcard").remove();renumber()})}
+async function builder(exam) {
+  editingExam = exam;
+
+  const qs = exam.questions?.length
+    ? exam.questions
+    : [blankQuestion()];
+
+  let candidates = [];
+
+  try {
+    candidates = await rpc("cta_examiner_candidates", {
+      p_token: examinerToken
+    });
+  } catch (error) {
+    alert("Unable to load candidate library: " + error.message);
+  }
+
+  let selectedIds = new Set(exam.candidate_ids || []);
+
+  // If this is an existing examination, recover its selected candidates.
+  if (exam.id) {
+    try {
+      const existing = await rpc("cta_examiner_exam_otps", {
+        p_token: examinerToken,
+        p_exam_id: exam.id
+      });
+
+      const rows = Array.isArray(existing)
+        ? existing
+        : existing.candidates || [];
+
+      rows.forEach(c => {
+        if (c.candidate_id) selectedIds.add(c.candidate_id);
+      });
+    } catch (_) {}
+  }
+
+  show(`
+    <section class="panel">
+
+      <div class="row between">
+        <div>
+          <h1 class="h">Examination Builder</h1>
+          <p class="sub">Set up your examination.</p>
+        </div>
+
+        <button class="secondary" id="dashboard">
+          Examinations
+        </button>
+      </div>
+
+      <div class="field">
+        <label>Examination title</label>
+        <input id="title" value="${esc(exam.title || "")}" required>
+      </div>
+
+      <div class="field">
+        <label>Examination time (minutes)</label>
+        <input id="duration" type="number" min="1"
+          value="${exam.duration_minutes || 30}" required>
+      </div>
+
+      <label class="check">
+        <input id="retakes" type="checkbox"
+          ${exam.allow_retakes ? "checked" : ""}>
+        Allow students to retake this examination
+      </label>
+
+      <label class="check">
+        <input id="answers" type="checkbox"
+          ${exam.show_correct_answers !== false ? "checked" : ""}>
+        Show correct answers at the end
+      </label>
+
+      <div class="divider"></div>
+
+      <h2 class="h">Who can access this examination?</h2>
+
+      <label class="check">
+        <input type="radio" name="accessMode" value="public"
+          ${exam.access_mode !== "selected" ? "checked" : ""}>
+        Everyone with the examination link
+      </label>
+
+      <label class="check">
+        <input type="radio" name="accessMode" value="selected"
+          ${exam.access_mode === "selected" ? "checked" : ""}>
+        Selected registered candidates only
+      </label>
+
+      <div id="candidateSelection"
+        class="${exam.access_mode === "selected" ? "" : "hidden"}">
+
+        <div class="divider"></div>
+
+        <h2 class="h">Select candidates</h2>
+
+        <p class="small muted">
+          Select the candidates permitted to take this examination.
+          Their registration passwords are never displayed here.
+        </p>
+
+        ${
+          candidates.length
+          ? candidates.map(c => `
+            <div class="candidate-row">
+              <label>
+                <input type="checkbox"
+                  class="examCandidate"
+                  value="${esc(c.id)}"
+                  ${selectedIds.has(c.id) ? "checked" : ""}>
+
+                <span class="candidate-details">
+                  <strong>${esc(c.full_name)}</strong>
+
+                  <span class="small muted">
+                    Password:
+                    ${c.password_configured
+                      ? "Configured"
+                      : "Not configured"}
+                  </span>
+
+                  <span class="small">
+                    <strong>Additional information:</strong>
+                    ${esc(c.custom_field_value || "Not supplied")}
+                  </span>
+                </span>
+              </label>
+            </div>
+          `).join("")
+          : `<p class="muted">
+              No registered candidates. Create a registration link first.
+            </p>`
+        }
+
+        <button type="button" class="secondary"
+          id="builderRegistrationLink">
+          Register More Candidates
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row between">
+        <h2 class="h">Questions</h2>
+        <span class="tag" id="qcount">${qs.length} questions</span>
+      </div>
+
+      <div id="questions">
+        ${qs.map((q, i) => questionEditor(q, i)).join("")}
+      </div>
+
+      <button class="secondary" id="addQuestion">
+        + Add question
+      </button>
+
+      <div id="message"></div>
+
+      <div class="actions">
+        <button id="savePublish">Save and publish</button>
+        <button class="secondary" id="saveDraft">
+          Save without publishing
+        </button>
+      </div>
+
+      <p class="small muted">
+        Publishing generates individual OTPs for selected candidates.
+        Adding candidates after publication generates OTPs for the new
+        candidates without changing existing OTPs.
+      </p>
+
+      <div id="publishedLink"></div>
+
+    </section>
+  `);
+
+  document.getElementById("dashboard").onclick = dashboard;
+
+  document.querySelectorAll('input[name="accessMode"]').forEach(radio => {
+    radio.onchange = () => {
+      document.getElementById("candidateSelection")
+        .classList.toggle("hidden", radio.value !== "selected");
+    };
+  });
+
+  document.getElementById("builderRegistrationLink").onclick =
+    createRegistrationLink;
+
+  document.getElementById("addQuestion").onclick = () => {
+    const box = document.getElementById("questions");
+    const n = box.children.length;
+
+    box.insertAdjacentHTML(
+      "beforeend",
+      questionEditor(blankQuestion(), n)
+    );
+
+    updateQuestionLabels();
+  };
+
+  document.getElementById("savePublish").onclick =
+    () => saveExam(true);
+
+  document.getElementById("saveDraft").onclick =
+    () => saveExam(false);
+
+  document.querySelectorAll("[data-remove]").forEach(button => {
+    button.onclick = () => {
+      button.closest(".qcard").remove();
+      renumber();
+    };
+  });
+}
 function questionEditor(q,i){return `<div class="qcard"><div class="row between"><div class="qhead">Question <span class="qnum">${i+1}</span></div><button type="button" class="danger small" data-remove>Remove question</button></div><div class="field"><label>Question</label><textarea class="prompt" required>${esc(q.prompt)}</textarea></div>${[0,1,2,3].map(k=>`<div class="field"><label>Option ${String.fromCharCode(65+k)}</label><div class="row"><input class="opt" data-option="${k}" value="${esc(q.options?.[k]||"")}" required><label class="check"><input type="radio" name="correct${i}" value="${k}" ${Number(q.correct_option)===k?"checked":""}> Correct answer</label></div></div>`).join("")}</div>`}
 function updateQuestionLabels(){document.querySelectorAll(".qnum").forEach((e,i)=>e.textContent=i+1);document.getElementById("qcount").textContent=document.querySelectorAll(".qcard").length+" questions";document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{b.closest(".qcard").remove();renumber()})}
 function renumber(){document.querySelectorAll(".qcard").forEach((card,i)=>{card.querySelector(".qnum").textContent=i+1;card.querySelectorAll('input[type=radio]').forEach(r=>r.name="correct"+i)});updateQuestionLabels()}
-async function saveExam(publish){try{const cards=[...document.querySelectorAll(".qcard")];if(!cards.length)throw Error("Add at least one question.");const questions=cards.map((c,i)=>{const prompt=c.querySelector(".prompt").value.trim(),options=[...c.querySelectorAll(".opt")].map(x=>x.value.trim()),checked=c.querySelector('input[type=radio]:checked');if(!prompt||options.some(x=>!x))throw Error("Complete the question and all four options for question "+(i+1)+".");if(!checked)throw Error("Select the correct answer for question "+(i+1)+".");return {prompt,options,correct_option:Number(checked.value)}});const title=document.getElementById("title").value.trim(),duration=Number(document.getElementById("duration").value);if(!title)throw Error("Enter an examination title.");if(!Number.isInteger(duration)||duration<1)throw Error("Enter a valid examination time.");const payload={id:editingExam.id||null,title,duration_minutes:duration,allow_retakes:document.getElementById("retakes").checked,show_correct_answers:document.getElementById("answers").checked,published:publish,questions};const saved=await rpc("cta_examiner_save",{p_token:examinerToken,p_exam:payload});editingExam.id=saved.id;msg(publish?"Examination published.":"Examination saved.", "success");document.getElementById("publishedLink").innerHTML=publish?`<div class="linkbox"><strong>Student link</strong><br><a href="?exam=${encodeURIComponent(saved.id)}" target="_blank">${esc(location.origin+location.pathname+"?exam="+saved.id)}</a><div class="actions"><button class="secondary" id="copyLink">Copy link</button></div></div>`:"";if(publish)document.getElementById("copyLink").onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname+"?exam="+saved.id)}catch(e){msg(e.message||"Unable to save examination.")}}
-function browserId(){let v=localStorage.getItem("cta_student_key");if(!v){v=id();localStorage.setItem("cta_student_key",v)}return v}
+async function saveExam(publish) {
+  try {
+    const cards = [...document.querySelectorAll(".qcard")];
 
-async function student(){
- headerButton();
- try{
-  const data=await rpc("cta_student_exam",{p_exam_id:examId});
-  if(!data)throw Error("This examination has ended");
-  studentState={
-   exam:data,
-   answers:{},
-   startedAt:null,
-   attemptId:null,
-   submitted:false
-  };
-  renderStudentIntro();
- }catch(e){
-  const ended=e.message==="This examination has ended";
-  show(`<section class="panel narrow">
-   <h1 class="h">${ended?"THIS EXAMINATION HAS ENDED":"Examination unavailable"}</h1>
-   <p class="error">${esc(e.message)}</p>
-  </section>`);
- }
-}
-
-function renderStudentIntro(){const e=studentState.exam;show(`<section class="panel narrow"><h1 class="h">${esc(e.title)}</h1><p class="sub">Clarion Top Academy examination</p><div class="field"><label for="studentName">Full Name</label><input id="studentName" type="text" placeholder="Enter your full name" required maxlength="120"></div><p><strong>Time allowed:</strong> ${e.duration_minutes} minutes</p><p><strong>Questions:</strong> ${e.questions.length}</p><div class="notice">The examination will begin when you select Start examination. Your answers will be submitted automatically when the timer reaches zero.</div><div id="message"></div><button id="start">Start examination</button></section>`);document.getElementById("start").onclick=startExam}
-async function startExam(){const name=document.getElementById("studentName").value.trim();if(!name){msg("Please enter your full name.");return}try{const r=await rpc("cta_student_start",{p_exam_id:examId,p_browser_id:browserId(),p_student_name:name});if(r.error)throw Error(r.error);studentState.studentName=name;studentState.attemptId=r.attempt_id;studentState.startedAt=Date.now();renderQuestions();startTimer()}catch(e){msg(e.message||"Unable to start examination.")}}
-function shuffleArray(array){
-    const shuffled=[...array];
-
-    for(let i=shuffled.length-1;i>0;i--){
-        const j=Math.floor(Math.random()*(i+1));
-        [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    if (!cards.length) {
+      throw Error("Add at least one question.");
     }
 
-    return shuffled;
-}
-function renderQuestions(){
-    const e=studentState.exam;
+    const questions = cards.map((card, i) => {
+      const prompt = card.querySelector(".prompt").value.trim();
 
-    const displayQuestions=shuffleArray(
-        e.questions.map((q,originalIndex)=>({
-            ...q,
-            originalIndex,
-            options:shuffleArray(
-                q.options.map((text,originalOptionIndex)=>({
-                    text,
-                    originalOptionIndex
-                }))
-            )
-        }))
-    );
+      const options = [
+        ...card.querySelectorAll(".opt")
+      ].map(input => input.value.trim());
 
-    studentState.displayQuestions=displayQuestions;
+      const checked = card.querySelector(
+        'input[type="radio"]:checked'
+      );
 
-    show(`<section class="panel">
-        <div class="row between">
-            <div>
-                <h1 class="h">${esc(e.title)}</h1>
-                <p class="sub">Select one answer for each question.</p>
-            </div>
-            <div class="timer" id="timer"></div>
-        </div>
+      if (!prompt || options.some(x => !x)) {
+        throw Error(
+          "Complete the question and all four options for question " +
+          (i + 1) + "."
+        );
+      }
 
-        <div id="questionList">
-            ${displayQuestions.map((q,i)=>`
-                <div class="qcard">
-                    <div class="qhead">${i+1}. ${esc(q.prompt)}</div>
+      if (!checked) {
+        throw Error("Select the correct answer for question " + (i + 1));
+      }
 
-                    ${q.options.map((o,k)=>`
-                        <label class="option">
-                            <input type="radio"
-                                name="q${q.originalIndex}"
-                                value="${o.originalOptionIndex}">
-
-                            <span>${String.fromCharCode(65+k)}. ${esc(o.text)}</span>
-                        </label>
-                    `).join("")}
-                </div>
-            `).join("")}
-        </div>
-
-        <div class="row between">
-            <span class="muted small" id="progress">
-                0 of ${e.questions.length} answered
-            </span>
-            <button id="submitExam">Submit examination</button>
-        </div>
-    </section>`);
-
-    document.querySelectorAll('#questionList input[type=radio]').forEach(r=>{
-        r.onchange=()=>{
-            const i=Number(r.name.slice(1));
-
-            studentState.answers[i]=Number(r.value);
-
-            document.getElementById("progress").textContent=
-                Object.keys(studentState.answers).length+
-                " of "+e.questions.length+" answered";
-        };
+      return {
+        prompt,
+        options,
+        correct_option: Number(checked.value)
+      };
     });
 
-    document.getElementById("submitExam").onclick=()=>submitExam(false);
+    const title = document.getElementById("title").value.trim();
+    const duration = Number(document.getElementById("duration").value);
+
+    if (!title) throw Error("Enter an examination title.");
+
+    if (!Number.isInteger(duration) || duration < 1) {
+      throw Error("Enter a valid examination time.");
+    }
+
+    const accessMode = document.querySelector(
+      'input[name="accessMode"]:checked'
+    ).value;
+
+    const candidateIds = [
+      ...document.querySelectorAll(".examCandidate:checked")
+    ].map(input => input.value);
+
+    if (accessMode === "selected" && !candidateIds.length) {
+      throw Error("Select at least one candidate.");
+    }
+
+    const payload = {
+      id: editingExam.id || null,
+      title,
+      duration_minutes: duration,
+      allow_retakes: document.getElementById("retakes").checked,
+      show_correct_answers: document.getElementById("answers").checked,
+      published: publish,
+      access_mode: accessMode,
+      questions
+    };
+
+    const saved = await rpc("cta_examiner_save", {
+      p_token: examinerToken,
+      p_exam: payload
+    });
+
+    editingExam.id = saved.id;
+    editingExam.access_mode = accessMode;
+
+    // Save the candidate assignments.
+    if (accessMode === "selected") {
+      await rpc("cta_examiner_set_exam_candidates", {
+        p_token: examinerToken,
+        p_exam_id: saved.id,
+        p_candidate_ids: candidateIds
+      });
+
+      // Generate OTPs when publishing. The SQL function must
+      // preserve OTPs already issued or consumed.
+      if (publish) {
+        await rpc("cta_examiner_generate_exam_otps", {
+          p_token: examinerToken,
+          p_exam_id: saved.id
+        });
+      }
+    }
+
+    const link =
+      location.origin + location.pathname +
+      "?exam=" + encodeURIComponent(saved.id);
+
+    msg(
+      publish
+        ? "Examination published successfully."
+        : "Examination saved successfully.",
+      "success"
+    );
+
+    document.getElementById("publishedLink").innerHTML = publish
+      ? `
+        <div class="linkbox">
+          <strong>Student examination link</strong>
+          <br>
+          <a href="${esc(link)}" target="_blank">${esc(link)}</a>
+
+          <div class="actions">
+            <button class="secondary" id="copyLink">
+              Copy examination link
+            </button>
+
+            ${
+              accessMode === "selected"
+              ? `<button class="secondary" id="showOtps">
+                   View candidate OTPs
+                 </button>`
+              : ""
+            }
+          </div>
+        </div>
+      `
+      : "";
+
+    if (publish) {
+      document.getElementById("copyLink").onclick =
+        () => navigator.clipboard.writeText(link);
+
+      if (accessMode === "selected") {
+        document.getElementById("showOtps").onclick =
+          () => viewExamOtps(saved.id);
+      }
+    }
+
+  } catch (error) {
+    msg(error.message || "Unable to save examination.");
+  }
 }
-function startTimer(){let remaining=studentState.exam.duration_minutes*60;const tick=()=>{const m=Math.floor(remaining/60),s=remaining%60;const el=document.getElementById("timer");if(el)el.textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");if(remaining<=0){clearInterval(timerHandle);submitExam(true);return}remaining--};tick();timerHandle=setInterval(tick,1000)}
-async function submitExam(auto){if(studentState.submitted)return;if(!auto&&!confirm("Submit your examination now?"))return;studentState.submitted=true;clearInterval(timerHandle);document.querySelectorAll("button").forEach(b=>b.disabled=true);try{const result=await rpc("cta_student_submit",{p_attempt_id:studentState.attemptId,p_answers:studentState.answers});renderResult(result,auto)}catch(e){studentState.submitted=false;show(`<section class="panel"><h1 class="h">Submission could not be confirmed</h1><p class="error">${esc(e.message)}</p><p>Your answers are still present in this browser. Check your connection and submit again.</p><button id="retry">Submit answers</button></section>`);document.getElementById("retry").onclick=()=>submitExam(true)}}
-function renderResult(r,auto){
+
+    // ============================================
+// STUDENT BROWSER ID
+// ============================================
+
+function browserId() {
+  let value = localStorage.getItem("cta_student_key");
+
+  if (!value) {
+    value = id();
+    localStorage.setItem("cta_student_key", value);
+  }
+
+  return value;
+}
+
+function attemptStorageKey() {
+  return "cta_attempt_" + examId;
+}
+
+
+// ============================================
+// STUDENT EXAM ENTRY
+// ============================================
+
+async function student() {
+  headerButton();
+
+  try {
+    const data = await rpc("cta_student_exam", {
+      p_exam_id: examId
+    });
+
+    if (!data) throw Error("This examination is unavailable.");
+
+    studentState = {
+      exam: data,
+      answers: {},
+      attemptId: null,
+      submitted: false,
+      displayQuestions: [],
+      saveHandle: null,
+      expiresAt: null
+    };
+
+    // Restore an existing attempt first.
+    const savedAttempt = localStorage.getItem(attemptStorageKey());
+
+    if (savedAttempt) {
+      try {
+        const session = await rpc("cta_student_session", {
+          p_attempt_id: savedAttempt,
+          p_browser_id: browserId()
+        });
+
+        if (session && session.attempt_id) {
+          restoreStudentSession(session);
+          return;
+        }
+      } catch (error) {
+        // A missing, expired or submitted session is not resumed.
+        localStorage.removeItem(attemptStorageKey());
+      }
+    }
+
+    renderStudentIntro();
+
+  } catch (error) {
+    show(`
+      <section class="panel narrow">
+        <h1 class="h">Examination unavailable</h1>
+        <p class="error">${esc(error.message)}</p>
+      </section>
+    `);
+  }
+}
+
+
+// ============================================
+// STUDENT INTRODUCTION
+// ============================================
+
+function renderStudentIntro() {
+  const e = studentState.exam;
+  const selected = e.access_mode === "selected";
+
+  show(`
+    <section class="panel narrow">
+
+      <h1 class="h">${esc(e.title)}</h1>
+
+      <p class="sub">Clarion Top Academy examination</p>
+
+      <p>
+        <strong>Time allowed:</strong>
+        ${e.duration_minutes} minutes
+      </p>
+
+      <p>
+        <strong>Questions:</strong>
+        ${e.questions.length}
+      </p>
+
+      <div class="divider"></div>
+
+      ${
+        selected
+        ? `
+          <h2 class="h">Candidate Verification</h2>
+
+          <div class="field">
+            <label>Registration Password</label>
+            <input id="candidatePassword"
+              type="password"
+              autocomplete="current-password"
+              required>
+          </div>
+
+          <div id="message"></div>
+
+          <button id="verifyCandidate">
+            Verify Password
+          </button>
+
+          <div id="otpArea"></div>
+        `
+        : `
+          <div class="field">
+            <label>Full Name</label>
+            <input id="studentName"
+              type="text"
+              placeholder="Enter your full name"
+              maxlength="120"
+              required>
+          </div>
+
+          <div class="notice">
+            The examination begins when you select Start Examination.
+            Your answers will be saved while the timer is running.
+          </div>
+
+          <div id="message"></div>
+
+          <button id="start">Start Examination</button>
+        `
+      }
+
+    </section>
+  `);
+
+  if (selected) {
+    document.getElementById("verifyCandidate").onclick =
+      verifySelectedCandidate;
+  } else {
+    document.getElementById("start").onclick = startPublicExam;
+  }
+}
+
+
+// ============================================
+// SELECTED CANDIDATE PASSWORD VERIFICATION
+// ============================================
+
+async function verifySelectedCandidate() {
+  const password =
+    document.getElementById("candidatePassword").value;
+
+  if (!password) {
+    msg("Enter your registration password.");
+    return;
+  }
+
+  try {
+    const result = await rpc("cta_candidate_get_exam_otp", {
+      p_exam_id: examId,
+      p_password: password
+    });
+
+    studentState.candidatePassword = password;
+    studentState.otp = result.otp;
+
+    document.getElementById("otpArea").innerHTML = `
+      <div class="divider"></div>
+
+      <h2 class="h">Your One Time Password</h2>
+
+      <div class="otp-box">${esc(result.otp)}</div>
+
+      <div class="notice">
+        DO NOT USE THIS ONE TIME PASSWORD UNTIL YOU ARE READY TO
+        START THE EXAM. IF YOU START THE EXAM, THIS ONE TIME
+        PASSWORD BECOMES INVALID
+      </div>
+
+      <button id="startSelectedExam">
+        Start Examination
+      </button>
+    `;
+
+    document.getElementById("startSelectedExam").onclick =
+      startSelectedExam;
+
+  } catch (error) {
+    msg(error.message || "Incorrect registration password.");
+  }
+}
+
+
+// ============================================
+// START PUBLIC EXAM
+// ============================================
+
+async function startPublicExam() {
+  const name = document.getElementById("studentName").value.trim();
+
+  if (!name) {
+    msg("Please enter your full name.");
+    return;
+  }
+
+  try {
+    const result = await rpc("cta_student_start", {
+      p_exam_id: examId,
+      p_browser_id: browserId(),
+      p_student_name: name
+    });
+
+    await openStartedAttempt(result.attempt_id);
+
+  } catch (error) {
+    msg(error.message || "Unable to start examination.");
+  }
+}
+
+
+// ============================================
+// START SELECTED-CANDIDATE EXAM
+// ============================================
+
+async function startSelectedExam() {
+  try {
+    const result = await rpc("cta_student_start_selected", {
+      p_exam_id: examId,
+      p_browser_id: browserId(),
+      p_password: studentState.candidatePassword,
+      p_otp: studentState.otp
+    });
+
+    await openStartedAttempt(result.attempt_id);
+
+  } catch (error) {
+    msg(error.message || "Unable to start examination.");
+  }
+}
+
+
+// ============================================
+// OPEN AND SAVE ATTEMPT ID
+// ============================================
+
+async function openStartedAttempt(attemptId) {
+  localStorage.setItem(attemptStorageKey(), attemptId);
+
+  const session = await rpc("cta_student_session", {
+    p_attempt_id: attemptId,
+    p_browser_id: browserId()
+  });
+
+  restoreStudentSession(session);
+}
+
+
+// ============================================
+// RESTORE EXISTING EXAMINATION
+// ============================================
+
+function restoreStudentSession(session) {
+  studentState.attemptId = session.attempt_id;
+
+  studentState.answers = session.answers || {};
+
+  studentState.expiresAt =
+    new Date(session.expires_at).getTime();
+
+  studentState.serverOffset =
+    new Date(session.server_now).getTime() - Date.now();
+
+  studentState.exam.questions = session.questions;
+
+  if (session.submitted) {
+    studentState.submitted = true;
+
+    show(`
+      <section class="panel narrow">
+        <h1 class="h">Examination already submitted</h1>
+        <p>This examination attempt has already ended.</p>
+      </section>
+    `);
+
+    localStorage.removeItem(attemptStorageKey());
+    return;
+  }
+
+  renderQuestions();
+  startTimer();
+}
+
+
+// ============================================
+// QUESTION SHUFFLING
+// ============================================
+
+function shuffleArray(array) {
+  const shuffled = [...array];
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] =
+      [shuffled[j], shuffled[i]];
+  }
+
+  return shuffled;
+}
+
+
+// ============================================
+// RENDER EXAMINATION QUESTIONS
+// ============================================
+
+function renderQuestions() {
+  const e = studentState.exam;
+
+  const displayQuestions = shuffleArray(
+    e.questions.map((q, originalIndex) => ({
+      ...q,
+      originalIndex,
+      options: shuffleArray(
+        q.options.map((text, originalOptionIndex) => ({
+          text,
+          originalOptionIndex
+        }))
+      )
+    }))
+  );
+
+  studentState.displayQuestions = displayQuestions;
+
+  show(`
+    <section class="panel">
+
+      <div class="row between">
+        <div>
+          <h1 class="h">${esc(e.title)}</h1>
+          <p class="sub">Select one answer for each question.</p>
+        </div>
+
+        <div class="timer" id="timer"></div>
+      </div>
+
+      <div id="questionList">
+        ${
+          displayQuestions.map((q, i) => `
+            <div class="qcard">
+              <div class="qhead">
+                ${i + 1}. ${esc(q.prompt)}
+              </div>
+
+              ${
+                q.options.map((option, k) => `
+                  <label class="option">
+                    <input
+                      type="radio"
+                      name="q${q.originalIndex}"
+                      value="${option.originalOptionIndex}"
+                      ${Number(studentState.answers[q.originalIndex]) ===
+                        option.originalOptionIndex ? "checked" : ""}
+                    >
+
+                    <span>
+                      ${String.fromCharCode(65 + k)}.
+                      ${esc(option.text)}
+                    </span>
+                  </label>
+                `).join("")
+              }
+            </div>
+          `).join("")
+        }
+      </div>
+
+      <div class="row between">
+        <span class="muted small" id="progress"></span>
+
+        <button id="submitExam">
+          Submit Examination
+        </button>
+      </div>
+
+      <p class="small muted" id="saveStatus">
+        Answers are saved automatically.
+      </p>
+
+    </section>
+  `);
+
+  updateAnswerProgress();
+
+  document.querySelectorAll(
+    '#questionList input[type="radio"]'
+  ).forEach(input => {
+
+    input.onchange = () => {
+      const questionIndex = Number(input.name.slice(1));
+
+      studentState.answers[questionIndex] =
+        Number(input.value);
+
+      updateAnswerProgress();
+      scheduleAnswerSave();
+    };
+  });
+
+  document.getElementById("submitExam").onclick =
+    () => submitExam(false);
+}
+
+
+// ============================================
+// ANSWER PROGRESS
+// ============================================
+
+function updateAnswerProgress() {
+  const progress = document.getElementById("progress");
+
+  if (progress) {
+    progress.textContent =
+      Object.keys(studentState.answers).length +
+      " of " +
+      studentState.exam.questions.length +
+      " answered";
+  }
+}
+
+
+// ============================================
+// AUTOMATIC ANSWER SAVING
+// ============================================
+
+function scheduleAnswerSave() {
+  clearTimeout(studentState.saveHandle);
+
+  studentState.saveHandle = setTimeout(
+    saveStudentAnswers,
+    700
+  );
+}
+
+
+async function saveStudentAnswers() {
+  if (!studentState.attemptId || studentState.submitted) return;
+
+  // Keep a local copy so answers can be restored if the
+  // student's internet connection temporarily disappears.
+  localStorage.setItem(
+    "cta_answers_" + examId,
+    JSON.stringify(studentState.answers)
+  );
+
+  if (!navigator.onLine) {
+    const status = document.getElementById("saveStatus");
+
+    if (status) status.textContent =
+      "Offline. Answers are stored on this device and will sync when online.";
+
+    return;
+  }
+
+  try {
+    await rpc("cta_student_save_answers", {
+      p_attempt_id: studentState.attemptId,
+      p_browser_id: browserId(),
+      p_answers: studentState.answers
+    });
+
+    const status = document.getElementById("saveStatus");
+
+    if (status) status.textContent = "Answers saved.";
+
+  } catch (error) {
+    const status = document.getElementById("saveStatus");
+
+    if (status) status.textContent =
+      "Connection interrupted. Your answers will be retried.";
+  }
+}
+
+
+// Retry answer saving when the internet returns.
+window.addEventListener("online", () => {
+  if (studentState && studentState.attemptId) {
+    saveStudentAnswers();
+  }
+});
+
+
+// ============================================
+// SERVER-CONTROLLED TIMER
+// ============================================
+
+function startTimer() {
+  clearInterval(timerHandle);
+
+  const tick = () => {
+    const serverNow = Date.now() +
+      (studentState.serverOffset || 0);
+
+    const remaining = Math.max(
+      0,
+      Math.ceil(
+        (studentState.expiresAt - serverNow) / 1000
+      )
+    );
+
+    const timer = document.getElementById("timer");
+
+    if (timer) {
+      const minutes = Math.floor(remaining / 60);
+      const seconds = remaining % 60;
+
+      timer.textContent =
+        String(minutes).padStart(2, "0") +
+        ":" +
+        String(seconds).padStart(2, "0");
+    }
+
+    if (remaining <= 0) {
+      clearInterval(timerHandle);
+      submitExam(true);
+    }
+  };
+
+  tick();
+  timerHandle = setInterval(tick, 1000);
+}
+
+
+// ============================================
+// SUBMIT EXAMINATION
+// ============================================
+
+async function submitExam(auto) {
+  if (studentState.submitted) return;
+
+  if (!auto && !confirm("Submit your examination now?")) {
+    return;
+  }
+
+  clearTimeout(studentState.saveHandle);
+
+  // Attempt one last answer save before submission.
+  if (navigator.onLine) {
+    await saveStudentAnswers();
+  }
+
+  studentState.submitted = true;
+
+  clearInterval(timerHandle);
+
+  document.querySelectorAll("button").forEach(button => {
+    button.disabled = true;
+  });
+
+  try {
+    const result = await rpc("cta_student_submit", {
+      p_attempt_id: studentState.attemptId,
+      p_answers: studentState.answers
+    });
+
+    localStorage.removeItem(attemptStorageKey());
+    localStorage.removeItem("cta_answers_" + examId);
+
+    renderResult(result, auto);
+
+  } catch (error) {
+    studentState.submitted = false;
+
+    show(`
+      <section class="panel">
+        <h1 class="h">Submission could not be confirmed</h1>
+
+        <p class="error">${esc(error.message)}</p>
+
+        <p>
+          Your examination session remains saved. Reconnect to the
+          internet and try submitting again.
+        </p>
+
+        <button id="retrySubmit">Retry Submission</button>
+      </section>
+    `);
+
+    document.getElementById("retrySubmit").onclick =
+      () => submitExam(true);
+  }
+}
+    
+    
+    function renderResult(r,auto){
     const e=studentState.exam;
     const questions=studentState.displayQuestions;
 
